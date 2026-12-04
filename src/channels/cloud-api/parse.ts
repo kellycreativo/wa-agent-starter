@@ -4,9 +4,8 @@ import type { NormalizedMessage } from '../types.js';
  * Traduce el webhook de WhatsApp Cloud API a mensajes normalizados. Módulo puro
  * (sin env ni red) para poder testearlo con payloads reales.
  *
- * Un webhook puede traer varios mensajes; los de tipo distinto de texto quedan
- * con texto vacío y el pipeline los ignora. Para manejar audio/imágenes, ese es
- * el punto a extender: bajas el media por su id y lo transcribes/describes.
+ * Los stickers llegan sin texto. Para incluirlos en el mismo turno que los
+ * mensajes que los acompañan, indicamos al agente que el cliente envió un sticker.
  */
 export function parseInbound(payload: unknown): NormalizedMessage[] {
   const out: NormalizedMessage[] = [];
@@ -24,7 +23,12 @@ export function parseInbound(payload: unknown): NormalizedMessage[] {
 
       for (const msg of value.messages ?? []) {
         if (!msg?.from) continue;
-        const text = msg.type === 'text' ? (msg.text?.body ?? '') : '';
+        let text = '';
+        if (msg.type === 'text') {
+          text = msg.text?.body ?? '';
+        } else if (msg.type === 'sticker') {
+          text = '[El cliente envió un sticker de WhatsApp sin texto.]';
+        }
         out.push({
           externalContactId: msg.from,
           externalMessageId: msg.id ?? null,
